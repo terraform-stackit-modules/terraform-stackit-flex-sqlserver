@@ -21,12 +21,21 @@ provider resources are `stackit_sqlserverflex_instance` / `stackit_sqlserverflex
 **Key inputs** — `project_id` (req), `region`, `create_instance`/`instance_id`, `name`,
 `sqlserver_version`, `flavor_id`, `backup_schedule`, `retention_days` (30-90), `storage`
 ({class,size}), `network` ({acl,access_scope}),
+`encryption` ({kek_key_id, kek_key_version (STRING), kek_keyring_id, service_account}),
 `databases` (map: `{name, owner, collation?, compatibility?}`),
 `users` (map: `{username, roles, rotate_when_changed?}`).
 
 **Outputs** — `instance_id`, `edition`, `database_ids`, `user_ids`, `user_passwords` (sensitive).
 
 **Gotchas**
+- `encryption` = `{kek_key_id, kek_key_version (STRING), kek_keyring_id, service_account}` — KMS
+  storage encryption; nested single object → `= { ... }`. `kek_key_version` is a STRING here
+  (unlike the volume module where it is a number). Fresh key = version 1.
+- The linked SA MUST hold `role = "kms.admin"` on the project via
+  `stackit_authorization_project_role_assignment` (needs provider experiment `iam`): the DB service
+  impersonates it to unwrap the data key (permission `kms.key.version.decrypt`, which `kms.reader`
+  does NOT contain). Without it: `STACKIT_KMS_PLUGIN: KMS Error: Access Forbidden`. NO Act-As
+  assignment needed for DB services (Act-As is the SKE-only pattern). See `examples/encrypted`.
 - The database sub-module `depends_on = [module.user]` in the
   root, because a database's `owner` is a plain username string (no implicit dependency) and the
   API returns 404 "owner not found" if the DB is created before the user.

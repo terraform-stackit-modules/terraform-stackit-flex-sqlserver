@@ -62,6 +62,10 @@ The root wires them together and, when `create_instance = false`, targets an exi
   explicit collation/compatibility, multiple users. Mirrors `complete-mssql` in terraform-aws-rds.
 - [`replica`](./examples/replica) — high availability. NOTE: STACKIT SQLServer replication is
   carried by the **flavor** (pick a replicated flavor); there is no RDS-style `replicate_source_db`.
+- [`encrypted`](./examples/encrypted) — storage encrypted with a STACKIT-KMS key-encryption-key,
+  using the published `terraform-stackit-kms`, `terraform-stackit-service-account` and
+  `terraform-stackit-authorization` modules. Storage encryption is in private preview on STACKIT.
+  This example is not covered by Terratest (it requires access to the KMS encryption preview).
 
 ## Notes
 
@@ -72,6 +76,18 @@ The root wires them together and, when `create_instance = false`, targets an exi
   `depends_on = [module.user]` (the owner is a plain string, so Terraform has no implicit
   dependency, and the STACKIT API returns 404 "owner not found" if the DB is created first).
 - `retention_days` must be between 30 and 90.
+- `encryption` wires a STACKIT-KMS key-encryption-key for storage encryption:
+  `{ kek_key_id, kek_key_version, kek_keyring_id, service_account }`. The linked service account
+  is used by the database service to access the key (see `terraform-stackit-service-account` and
+  `terraform-stackit-kms`); a freshly created key is at version 1. See the
+  [`encrypted`](./examples/encrypted) example.
+- **The linked `service_account` must hold the `kms.admin` role on the project**
+  (via the `terraform-stackit-authorization` module, backed by
+  `stackit_authorization_project_role_assignment`, which requires the provider experiment
+  `iam`). The SQLServer service impersonates it to unwrap the data key — a permission that
+  `kms.reader` does NOT contain (`kms.key.version.decrypt`). Without the assignment, instance
+  creation fails with `STACKIT_KMS_PLUGIN: KMS Error: Access Forbidden`. No Act-As assignment is
+  needed for the database services (that pattern is SKE-only).
 
 <!-- markdownlint-disable MD001 -->
 ### Contributing
@@ -115,6 +131,7 @@ No resources.
 | <a name="input_backup_schedule"></a> [backup\_schedule](#input\_backup\_schedule) | Cron expression for the backup schedule, e.g. "0 0 * * *". | `string` | `null` | no |
 | <a name="input_create_instance"></a> [create\_instance](#input\_create\_instance) | Whether to create the SQLServer Flex instance. Set to false to manage databases/users against an existing instance provided via `instance_id`. | `bool` | `true` | no |
 | <a name="input_databases"></a> [databases](#input\_databases) | Map of databases to create, keyed by a stable identifier. Each value:<br/>  - `name`          : database name.<br/>  - `owner`         : username of the database owner (a user created via `users`, or existing).<br/>  - `collation`     : optional collation, e.g. "SQL\_Latin1\_General\_CP1\_CI\_AS".<br/>  - `compatibility` : optional compatibility level, e.g. 160.<br/>Databases are created AFTER users (depends\_on) so a database owner already exists. | <pre>map(object({<br/>    name          = string<br/>    owner         = string<br/>    collation     = optional(string)<br/>    compatibility = optional(number)<br/>  }))</pre> | `{}` | no |
+| <a name="input_encryption"></a> [encryption](#input\_encryption) | Storage encryption of the SQLServer Flex instance with a STACKIT-KMS key-encryption-key:<br/>  `{ kek_key_id, kek_key_version, kek_keyring_id, service_account }`.<br/>`service_account` is the service account linked to the key — the database service uses it to<br/>access the key inside STACKIT-KMS (see the `terraform-stackit-service-account` module).<br/>A freshly created key is at version 1 (see the `terraform-stackit-kms` module).<br/>Only effective at creation; see the `encrypted` example. | <pre>object({<br/>    kek_key_id      = string<br/>    kek_key_version = string<br/>    kek_keyring_id  = string<br/>    service_account = string<br/>  })</pre> | `null` | no |
 | <a name="input_flavor_id"></a> [flavor\_id](#input\_flavor\_id) | The flavor ID, e.g. "4.16-Single". List available flavors with the `stackit_sqlserverflex_flavors` data source. | `string` | `null` | no |
 | <a name="input_instance_id"></a> [instance\_id](#input\_instance\_id) | ID of an existing SQLServer Flex instance. Used for databases/users when `create_instance` is false. | `string` | `null` | no |
 | <a name="input_name"></a> [name](#input\_name) | Instance name. | `string` | `null` | no |
