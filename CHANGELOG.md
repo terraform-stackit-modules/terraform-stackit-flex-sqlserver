@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.1.0](https://github.com/terraform-stackit-modules/terraform-stackit-flex-sqlserver/compare/v1.0.0...v1.1.0) (2026-12-01)
+
+### Features
+
+* add KMS storage encryption support ([efafda6](https://github.com/terraform-stackit-modules/terraform-stackit-flex-sqlserver/commit/efafda67a713d895858b59efd4dd4a778789297d))
+
+### Bug Fixes
+
+* add missing newline at end of file ([82015e5](https://github.com/terraform-stackit-modules/terraform-stackit-flex-sqlserver/commit/82015e57e4c0db9e436b9ba21ef3a30b562d9cb9))
+
 ## 1.0.0 (2026-09-23)
 
 ### Features
